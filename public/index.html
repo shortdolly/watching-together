@@ -1,0 +1,164 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#171917">
+  <meta name="description" content="用邀请链接和朋友同步看片、聊天、发弹幕。">
+  <title>Watching 2gether</title>
+  <link rel="stylesheet" href="/styles.css">
+  <script src="/hls.js" defer></script>
+  <script src="/app.js" type="module"></script>
+</head>
+<body>
+<header class="topbar"><div class="shell header-inner">
+  <a class="brand" href="/" aria-label="Watching 2gether 首页"><span class="brand-mark" aria-hidden="true"></span>Watching <em>2gether</em></a>
+  <div id="connection" class="connection" role="status" hidden><span></span><b>正在连接</b></div>
+</div></header>
+<main class="shell">
+  <section id="lobby" class="lobby" hidden>
+    <div class="lobby-intro"><h1>Watching<br><em>2gether.</em></h1><p id="lobby-description" hidden></p></div>
+    <div class="lobby-actions">
+      <form id="entry" class="surface entry">
+        <h2 id="entry-title">创建房间</h2>
+        <label id="room-title-field">房间名称<input name="title" value="周末放映室" maxlength="50" required></label>
+        <label>你的昵称<input name="name" autocomplete="nickname" placeholder="输入昵称" maxlength="24" required></label>
+        <button id="enter" class="primary" type="submit" disabled>创建房间</button>
+        <p id="entry-error" class="error" role="alert" hidden></p>
+      </form>
+      <section id="my-rooms" class="surface my-rooms" aria-labelledby="my-rooms-title" hidden>
+        <h2 id="my-rooms-title">我的房间</h2>
+        <p id="my-rooms-status" role="status">在此浏览器创建或加入的房间会显示在这里。</p>
+        <ul id="my-rooms-list"></ul>
+        <details class="restore-room">
+          <summary>用房间名找回</summary>
+          <form id="restore-form">
+            <label>要找回的房间名<input name="title" maxlength="50" required></label>
+            <label>恢复码<input name="code" type="password" autocomplete="off" autocapitalize="off" spellcheck="false" required></label>
+            <button id="restore-submit" type="submit" disabled>找回并进入</button>
+            <p id="restore-error" class="error" role="alert" hidden></p>
+          </form>
+        </details>
+      </section>
+    </div>
+  </section>
+  <section id="room" hidden>
+    <div class="room-heading">
+      <div><h1 id="room-title"></h1><div class="room-byline"><span class="presence"><span id="member-count">0</span> 人在线</span><span id="identity"></span></div></div>
+      <div class="room-actions"><button id="open-catalog" class="primary" type="button" hidden>逛片库</button><button id="share-button" type="button" hidden>管理邀请</button><button id="recovery-button" type="button" data-online>换浏览器</button></div>
+    </div>
+    <p id="room-error" class="error" role="alert" hidden></p>
+    <div class="watch-layout">
+      <div class="watch-main">
+        <section id="player-card" class="surface player-card" aria-label="房间播放器">
+          <div id="screen" class="screen">
+            <video id="video" playsinline preload="metadata" disablepictureinpicture aria-label="房间视频"></video>
+            <div id="danmaku-layer" class="danmaku-layer" aria-hidden="true"></div>
+            <output id="scrub-preview" hidden></output>
+            <div id="start-overlay" class="start-overlay" hidden><button id="start-playback" class="primary" type="button">加入并播放</button></div>
+          </div>
+          <div id="player-controls" class="player-controls">
+            <div class="timeline"><input id="seek" type="range" min="0" max="1" step="0.05" value="0" aria-label="播放进度" title="拖动预览，松手同步房间进度" disabled></div>
+            <div id="seek-wait" class="seek-wait" hidden>
+              <span id="seek-wait-status" role="status"></span>
+              <button id="seek-continue" type="button" hidden>先播放</button>
+            </div>
+            <div class="control-row">
+              <div class="transport"><button id="play-toggle" type="button" aria-label="播放" disabled><span aria-hidden="true">▶</span></button><output id="time">0:00 / 0:00</output></div>
+              <form id="danmaku-form"><input name="text" aria-label="弹幕内容" placeholder="发条弹幕…" maxlength="100" autocomplete="off" required><button type="submit" data-online aria-label="发送弹幕">发送</button></form>
+              <div class="switches">
+                <label class="switch"><input type="checkbox" id="show-danmaku" checked>显示弹幕</label>
+                <details id="volume-control">
+                  <summary>音量</summary>
+                  <div class="surface volume-panel">
+                    <label id="volume-level" hidden><span>播放音量 <span id="volume-percent" aria-hidden="true">100%</span></span><input id="volume" type="range" min="0" max="100" value="100"></label>
+                    <p id="volume-device" hidden>请用设备音量键调节。</p>
+                    <button id="mute" type="button" aria-pressed="false">静音</button>
+                  </div>
+                </details>
+                <button id="fullscreen-toggle" type="button" title="全屏">全屏</button>
+              </div>
+            </div>
+            <details id="progress-drawer" hidden>
+              <summary><strong>成员进度</strong><span class="progress-chevron" aria-hidden="true"></span></summary>
+              <ul id="member-progress" role="list" aria-label="成员实际播放进度"></ul>
+            </details>
+            <p id="fullscreen-error" class="error" role="status" hidden>无法退出全屏，请使用浏览器的退出操作。</p>
+          </div>
+        </section>
+        <section class="now-playing" aria-label="当前剧集">
+          <div class="play-meta"><span id="episode-format" class="format"></span><span id="media-status" role="status">载入视频中</span></div>
+          <h2 id="episode-title"></h2>
+          <div id="series-controls" hidden>
+            <label><span id="series-count">选集</span><select id="room-episode" aria-label="切换剧集"></select></label>
+            <button id="prev-episode" type="button">上一集</button><button id="next-episode" type="button">下一集</button>
+          </div>
+          <details id="custom-episode"><summary>其他片源</summary>
+            <div id="demo-episodes" class="demo-episodes" aria-label="公开测试片源"></div>
+            <form id="episode-form" class="episode-form">
+              <label>剧集名称<input name="title" maxlength="80" required></label>
+              <label>格式<select name="format"><option value="mp4">MP4</option><option value="hls">HLS</option></select></label>
+              <label class="source-url">HTTPS 视频地址<input name="url" type="url" maxlength="4096" placeholder="https://…" required></label>
+              <button type="submit" data-online>切换片源</button>
+            </form>
+          </details>
+        </section>
+      </div>
+      <aside id="room-panel" class="surface room-panel" aria-label="片库和聊天">
+        <details id="chat-drawer">
+          <summary><strong>房间聊天</strong><span id="chat-count">0</span><span class="drawer-hint"></span></summary>
+          <section id="conversation" class="conversation" aria-label="房间聊天">
+            <p id="chat-empty" class="chat-empty">还没有聊天消息。</p><ol id="messages" class="messages" aria-label="最近消息" aria-live="polite"></ol>
+            <form id="chat-form" class="message-compose"><input name="text" maxlength="400" aria-label="聊天内容" placeholder="发条消息…" autocomplete="off" required><button type="submit" class="primary" data-online>发送</button></form>
+          </section>
+        </details>
+        <section id="catalog" aria-label="片库" tabindex="-1">
+          <div class="library-heading"><h2>影片库</h2>
+            <form id="catalog-search"><input name="keyword" maxlength="80" placeholder="片名或关键词" aria-label="片名或关键词" autocomplete="off" required><button type="submit">搜索</button></form>
+          </div>
+          <div id="catalog-categories" class="catalog-filters"><select id="catalog-parent" aria-label="大类"></select><select id="catalog-child" aria-label="子分类"></select><select id="catalog-provider" aria-label="片源目录"></select></div>
+          <div class="list-heading"><h2 id="list-title">分类影片</h2><span id="result-count"></span></div>
+          <p id="catalog-status" role="status" hidden></p>
+          <button id="catalog-retry" type="button" hidden>重新加载</button>
+          <ul id="catalog-results" class="catalog-results" aria-label="片源结果"></ul>
+          <nav id="catalog-pages" class="catalog-pages" aria-label="结果分页" hidden><button id="catalog-prev">上一页</button><output id="catalog-page"></output><button id="catalog-next">下一页</button></nav>
+        </section>
+      </aside>
+    </div>
+  </section>
+  <dialog id="catalog-detail" class="surface detail-dialog" aria-labelledby="catalog-title">
+    <div class="dialog-heading"><span>影片详情</span><button id="catalog-back" type="button" aria-label="返回结果">×</button></div>
+    <article class="catalog-info"><img id="catalog-poster" alt="" hidden><div><h2 id="catalog-title"></h2><p id="catalog-meta"></p></div></article>
+
+    <section id="catalog-episodes"><h3 id="catalog-episode-label"></h3><div id="episode-grid" role="group" aria-label="可播剧集"></div><button id="catalog-play" class="primary" type="button">在房间播放</button></section>
+    <dl id="catalog-credits"></dl><p id="catalog-description"></p>
+  </dialog>
+  <template id="member-progress-row">
+    <li>
+      <div class="progress-viewer"><strong></strong><span></span></div>
+      <div class="progress-reading"><span class="progress-time"></span><span class="progress-gap"></span></div>
+      <progress max="1" value="0" aria-hidden="true"></progress>
+    </li>
+  </template>
+  <dialog id="share" class="surface share" aria-labelledby="invite-heading">
+    <div class="dialog-heading"><h2 id="invite-heading">邀请朋友</h2><button id="close-share" type="button" aria-label="关闭邀请">×</button></div>
+    <p id="invite-status" role="status"></p>
+    <div class="invite-actions"><label>有效期<select id="invite-duration"><option value="15">15 分钟</option><option value="60" selected>1 小时</option><option value="1440">24 小时</option><option value="0">永久有效</option></select></label><button id="make-invite" class="primary" type="button" data-online>生成邀请链接</button></div>
+    <label id="invite-link-field" hidden>邀请链接<input id="invite-link" readonly></label>
+    <div class="invite-actions"><button id="copy-invite" type="button" hidden>复制邀请链接</button><button id="revoke-invite" class="danger" type="button" data-online hidden>撤销邀请</button></div>
+  </dialog>
+  <dialog id="recovery" class="surface share" aria-labelledby="recovery-heading">
+    <div class="dialog-heading"><h2 id="recovery-heading">换浏览器</h2><button id="close-recovery" type="button" aria-label="关闭恢复码">×</button></div>
+    <p class="recovery-help">请自己保存「<strong id="recovery-room-title"></strong>」和恢复码。换浏览器后，在首页点「用房间名找回」，即可用原身份进入。</p>
+    <p id="recovery-status" class="recovery-help" role="status"></p>
+    <label id="recovery-code-field" hidden>恢复码<input id="recovery-code" readonly></label>
+    <div class="invite-actions">
+      <button id="make-recovery" class="primary" type="button" data-online>生成恢复码</button>
+      <button id="copy-recovery" type="button" hidden>复制恢复码</button>
+      <button id="revoke-recovery" class="danger" type="button" data-online hidden>撤销恢复码</button>
+    </div>
+    <p id="recovery-error" class="error" role="alert" hidden></p>
+  </dialog>
+</main>
+</body>
+</html>

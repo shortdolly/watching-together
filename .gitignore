@@ -1,0 +1,14 @@
+node_modules/
+data/
+test-results/
+playwright-report/
+output/
+tailscale/
+.env
+.env.*
+!.env.example
+compose.override.yaml
+compose.override.yml
+*.sqlite
+*.sqlite-shm
+*.sqlite-wal

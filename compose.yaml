@@ -1,0 +1,51 @@
+name: watching-together
+x-casaos:
+  main: room
+  title:
+    en_us: Watching Together
+    zh_cn: 一起看
+  hostname: "${WATCH_BIND_IP:-127.0.0.1}"
+  scheme: http
+  port_map: "8787"
+  index: /
+x-logging: &logging
+  driver: json-file
+  options:
+    max-size: "20m"
+    max-file: "3"
+    compress: "true"
+services:
+  room:
+    build:
+      context: .
+      args:
+        NODE_IMAGE: ${NODE_IMAGE:-node:24-bookworm-slim}
+    labels:
+      dev.watching-together.logs: "true"
+    environment:
+      ENABLE_FFZY: "${ENABLE_FFZY:-0}"
+      ENABLE_XIGUA: "${ENABLE_XIGUA:-0}"
+    ports:
+      - "${WATCH_BIND_IP:-127.0.0.1}:8787:8787"
+    volumes:
+      - rooms:/app/data
+    restart: unless-stopped
+    logging: *logging
+    healthcheck:
+      test: ["CMD", "node", "-e", "fetch('http://127.0.0.1:8787/healthz').then(r=>process.exit(r.ok?0:1),()=>process.exit(1))"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+  logs:
+    image: amir20/dozzle:v11.5.0
+    environment:
+      DOZZLE_FILTER: label=dev.watching-together.logs
+      DOZZLE_DISABLE_SETUP_WIZARD: "true"
+    ports:
+      - "127.0.0.1:8788:8080"
+    volumes:
+      - /var/run/docker.sock:/var/run/docker.sock:ro
+    restart: unless-stopped
+    logging: *logging
+volumes:
+  rooms:
